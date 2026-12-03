@@ -3,11 +3,15 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { retrieveTicket, updateTicket } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
+import { UserData } from '../interfaces/UserData';
+import { retrieveUsers } from '../api/userAPI';
+import AssigneeSelect from '../components/AssigneeSelect';
 import { ticketIdFromLocation } from '../utils/ticketRoute';
 
 const EditTicket = () => {
   const [ticket, setTicket] = useState<TicketData | undefined>();
   const [error, setError] = useState('');
+  const [users, setUsers] = useState<UserData[] | undefined>([]);
 
   const navigate = useNavigate();
   const { search, state } = useLocation();
@@ -25,6 +29,18 @@ const EditTicket = () => {
       ignore = true;
     };
   }, [ticketId]);
+
+  useEffect(() => {
+    let ignore = false;
+    retrieveUsers()
+      .then((data) => {
+        if (!ignore) setUsers(data);
+      })
+      .catch((err) => console.error('Failed to retrieve user info', err));
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -86,6 +102,7 @@ const EditTicket = () => {
                 value={ticket.description || ''}
                 onChange={handleTextAreaChange}
               />
+              <AssigneeSelect users={users} value={ticket.assignedUserId} onChange={handleChange} />
               {error && <p className='form-error' role='alert'>{error}</p>}
               <button type='submit'>Submit Form</button>
             </form>

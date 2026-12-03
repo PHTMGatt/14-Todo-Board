@@ -4,6 +4,7 @@ import { createTicket } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
 import { UserData } from '../interfaces/UserData';
 import { retrieveUsers } from '../api/userAPI';
+import AssigneeSelect from '../components/AssigneeSelect';
 
 const CreateTicket = () => {
   const [newTicket, setNewTicket] = useState<TicketData | undefined>(
@@ -95,19 +96,7 @@ const CreateTicket = () => {
             value={newTicket?.description || ''}
             onChange={handleTextAreaChange}
           />
-          <label htmlFor='tUserId'>User's ID</label>
-          <select
-            id='tUserId'
-            name='assignedUserId'
-            value={newTicket?.assignedUserId || ''}
-            onChange={handleUserChange}
-          >
-            {users?.map((user) => (
-              <option key={user.id} value={String(user.id)}>
-                {user.username}
-              </option>
-            ))}
-          </select>
+          <AssigneeSelect users={users} value={newTicket?.assignedUserId} onChange={handleUserChange} />
           {error && <p className='form-error' role='alert'>{error}</p>}
           <button type='submit'>Submit Form</button>
         </form>

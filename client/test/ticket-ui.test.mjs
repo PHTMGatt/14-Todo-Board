@@ -69,3 +69,13 @@ test('the ticket name is required on the create form', async () => {
   const html = render(h(CreateTicket), '/create');
   assert.match(html, /<textarea[^>]*id="tName"[^>]*required|<textarea[^>]*required[^>]*id="tName"/);
 });
+
+test('the edit form offers the same labelled assignee picker as create, with the current assignee selected', async () => {
+  const { default: AssigneeSelect } = await vite.load('/src/components/AssigneeSelect.tsx');
+  const users = [{ id: 1, username: 'JollyGuru' }, { id: 2, username: 'SunnyScribe' }];
+  const html = render(h(AssigneeSelect, { users, value: 2, onChange: () => {} }));
+  assert.match(html, /<label for="tUserId">/);
+  assert.match(html, /<option value="2" selected="">SunnyScribe<\/option>/);
+  const editSource = (await import('node:fs')).readFileSync(new URL('../src/pages/EditTicket.tsx', import.meta.url), 'utf8');
+  assert.match(editSource, /<AssigneeSelect /, 'EditTicket renders the assignee picker');
+});

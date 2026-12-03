@@ -52,3 +52,11 @@ test('updateTicket refuses to blank out an existing name', async () => {
   await assert.rejects(api.updateTicket(first.id, { ...first, name: '  ' }), /name/i);
   assert.equal((await api.retrieveTicket(first.id)).name, first.name);
 });
+
+test('updateTicket can reassign a ticket', async () => {
+  const created = await api.createTicket(draft({ assignedUserId: '1' }));
+  const updated = await api.updateTicket(created.id, { ...created, assignedUserId: '2' });
+  assert.equal(updated.assignedUserId, 2);
+  assert.equal(updated.assignedUser?.username, 'SunnyScribe');
+  assert.equal((await api.retrieveTicket(created.id)).assignedUser?.username, 'SunnyScribe');
+});
