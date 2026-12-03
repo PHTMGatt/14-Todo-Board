@@ -3,6 +3,7 @@ import { MouseEventHandler } from 'react';
 
 import { TicketData } from '../interfaces/TicketData';
 import { ApiMessage } from '../interfaces/ApiMessage';
+import { editTicketPath } from '../utils/ticketRoute';
 
 interface TicketCardProps {
   ticket: TicketData;
@@ -36,7 +37,11 @@ const TicketCard = ({ ticket, deleteTicket }: TicketCardProps) => {
       </div>
 
       <div className='ticket-actions'>
-        <Link to='/edit' state={{ id: ticket.id }} className='editBtn'>
+        <Link
+          to={editTicketPath(ticket.id)}
+          className='editBtn'
+          aria-label={`Edit ticket: ${ticket.name ?? ''}`}
+        >
           Edit
         </Link>
         <button
@@ -44,6 +49,7 @@ const TicketCard = ({ ticket, deleteTicket }: TicketCardProps) => {
           value={String(ticket.id)}
           onClick={handleDelete}
           className='deleteBtn'
+          aria-label={`Delete ticket: ${ticket.name ?? ''}`}
         >
           Delete
         </button>

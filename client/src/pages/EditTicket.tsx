@@ -3,14 +3,20 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { retrieveTicket, updateTicket } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
+import { UserData } from '../interfaces/UserData';
+import { retrieveUsers } from '../api/userAPI';
+import AssigneeSelect from '../components/AssigneeSelect';
+import { ticketIdFromLocation } from '../utils/ticketRoute';
 
 const EditTicket = () => {
   const [ticket, setTicket] = useState<TicketData | undefined>();
+  const [error, setError] = useState('');
+  const [users, setUsers] = useState<UserData[] | undefined>([]);
 
   const navigate = useNavigate();
-  const { state } = useLocation();
+  const { search, state } = useLocation();
 
-  const ticketId = (state as Pick<TicketData, 'id'> | null)?.id ?? null;
+  const ticketId = ticketIdFromLocation(search, state);
 
   useEffect(() => {
     let ignore = false;
@@ -24,11 +30,29 @@ const EditTicket = () => {
     };
   }, [ticketId]);
 
-  const handleSubmit = (e: FormEvent) => {
+  useEffect(() => {
+    let ignore = false;
+    retrieveUsers()
+      .then((data) => {
+        if (!ignore) setUsers(data);
+      })
+      .catch((err) => console.error('Failed to retrieve user info', err));
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (ticket && ticket.id !== null){
-      updateTicket(ticket.id, ticket);
-      navigate('/');
+      try {
+        setError('');
+        await updateTicket(ticket.id, ticket);
+        navigate('/');
+      } catch (err) {
+        console.error('Failed to update ticket:', err);
+        setError(err instanceof Error ? err.message : 'The ticket could not be saved.');
+      }
     }
     else{
       console.error('Ticket data is undefined.');
@@ -56,6 +80,7 @@ const EditTicket = () => {
               <textarea
                 id='tName'
                 name='name'
+                required
                 value={ticket.name || ''}
                 onChange={handleTextAreaChange}
                 />
@@ -77,6 +102,8 @@ const EditTicket = () => {
                 value={ticket.description || ''}
                 onChange={handleTextAreaChange}
               />
+              <AssigneeSelect users={users} value={ticket.assignedUserId} onChange={handleChange} />
+              {error && <p className='form-error' role='alert'>{error}</p>}
               <button type='submit'>Submit Form</button>
             </form>
           ) : (

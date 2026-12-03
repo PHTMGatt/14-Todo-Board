@@ -391,13 +391,17 @@ main {
   font-size: 1rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
+/* Keep long words and URLs inside the card, and keep the line breaks typed in the textarea. */
 .ticket-description {
   margin-bottom: 0.9rem;
   color: var(--muted);
   font-size: 0.88rem;
   line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .ticket-meta {
@@ -528,6 +532,13 @@ main {
 .form textarea:focus {
   border-color: var(--blue);
   box-shadow: 0 0 0 4px rgba(47, 156, 255, 0.12);
+}
+
+.form-error {
+  margin: 1rem 0 0;
+  color: var(--red);
+  font-size: 0.88rem;
+  font-weight: 700;
 }
 
 .form button[type='submit'] {
