@@ -20,6 +20,7 @@ const CreateTicket = () => {
   const navigate = useNavigate();
 
   const [users, setUsers] = useState<UserData[] | undefined>([]);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let ignore = false;
@@ -36,9 +37,14 @@ const CreateTicket = () => {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (newTicket){
-      const data = await createTicket(newTicket);
-      console.log(data);
-      navigate('/');
+      try {
+        setError('');
+        await createTicket(newTicket);
+        navigate('/');
+      } catch (err) {
+        console.error('Failed to create ticket:', err);
+        setError(err instanceof Error ? err.message : 'The ticket could not be saved.');
+      }
     }
   }
 
@@ -67,6 +73,7 @@ const CreateTicket = () => {
           <textarea 
             id='tName'
             name='name'
+            required
             value={newTicket?.name || ''}
             onChange={handleTextAreaChange}
             />
@@ -90,27 +97,19 @@ const CreateTicket = () => {
           />
           <label htmlFor='tUserId'>User's ID</label>
           <select
+            id='tUserId'
             name='assignedUserId'
             value={newTicket?.assignedUserId || ''}
             onChange={handleUserChange}
           >
-            {users ? users.map((user) => {
-              return (
-                <option key={user.id} value={String(user.id)}>
-                  {user.username}
-                </option>
-              )
-            }) : (
-            <textarea 
-              id='tUserId'
-              name='assignedUserId'
-              value={newTicket?.assignedUserId || 0}
-              onChange={handleTextAreaChange}
-            />
-            )
-          }
+            {users?.map((user) => (
+              <option key={user.id} value={String(user.id)}>
+                {user.username}
+              </option>
+            ))}
           </select>
-          <button type='submit' onSubmit={handleSubmit}>Submit Form</button>
+          {error && <p className='form-error' role='alert'>{error}</p>}
+          <button type='submit'>Submit Form</button>
         </form>
       </div>
     </>

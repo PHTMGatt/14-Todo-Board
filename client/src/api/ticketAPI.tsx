@@ -111,10 +111,19 @@ const retrieveTicket = async (id: number | null): Promise<TicketData> => {
   return ticket;
 };
 
+// Every ticket needs a visible title; a blank one renders as an empty card.
+const requireName = (body: TicketData): TicketData => {
+  const name = (body.name ?? '').trim();
+  if (!name) {
+    throw new Error('Ticket name is required');
+  }
+  return { ...body, name };
+};
+
 const createTicket = async (body: TicketData): Promise<TicketData> => {
   const tickets = readTickets();
   const nextId = tickets.reduce((maxId, ticket) => Math.max(maxId, ticket.id || 0), 0) + 1;
-  const ticket = hydrateTicket({ ...body, id: nextId });
+  const ticket = hydrateTicket({ ...requireName(body), id: nextId });
 
   writeTickets([...tickets, ticket]);
   return ticket;
@@ -122,7 +131,7 @@ const createTicket = async (body: TicketData): Promise<TicketData> => {
 
 const updateTicket = async (ticketId: number, body: TicketData): Promise<TicketData> => {
   const tickets = readTickets();
-  const updated = hydrateTicket({ ...body, id: ticketId });
+  const updated = hydrateTicket({ ...requireName(body), id: ticketId });
   const index = tickets.findIndex((ticket) => ticket.id === ticketId);
 
   if (index === -1) {
