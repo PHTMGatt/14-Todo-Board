@@ -4,6 +4,7 @@ import { createTicket } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
 import { UserData } from '../interfaces/UserData';
 import { retrieveUsers } from '../api/userAPI';
+import AssigneeSelect from '../components/AssigneeSelect';
 
 const CreateTicket = () => {
   const [newTicket, setNewTicket] = useState<TicketData | undefined>(
@@ -20,6 +21,7 @@ const CreateTicket = () => {
   const navigate = useNavigate();
 
   const [users, setUsers] = useState<UserData[] | undefined>([]);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let ignore = false;
@@ -36,9 +38,14 @@ const CreateTicket = () => {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (newTicket){
-      const data = await createTicket(newTicket);
-      console.log(data);
-      navigate('/');
+      try {
+        setError('');
+        await createTicket(newTicket);
+        navigate('/');
+      } catch (err) {
+        console.error('Failed to create ticket:', err);
+        setError(err instanceof Error ? err.message : 'The ticket could not be saved.');
+      }
     }
   }
 
@@ -67,6 +74,7 @@ const CreateTicket = () => {
           <textarea 
             id='tName'
             name='name'
+            required
             value={newTicket?.name || ''}
             onChange={handleTextAreaChange}
             />
@@ -88,29 +96,9 @@ const CreateTicket = () => {
             value={newTicket?.description || ''}
             onChange={handleTextAreaChange}
           />
-          <label htmlFor='tUserId'>User's ID</label>
-          <select
-            name='assignedUserId'
-            value={newTicket?.assignedUserId || ''}
-            onChange={handleUserChange}
-          >
-            {users ? users.map((user) => {
-              return (
-                <option key={user.id} value={String(user.id)}>
-                  {user.username}
-                </option>
-              )
-            }) : (
-            <textarea 
-              id='tUserId'
-              name='assignedUserId'
-              value={newTicket?.assignedUserId || 0}
-              onChange={handleTextAreaChange}
-            />
-            )
-          }
-          </select>
-          <button type='submit' onSubmit={handleSubmit}>Submit Form</button>
+          <AssigneeSelect users={users} value={newTicket?.assignedUserId} onChange={handleUserChange} />
+          {error && <p className='form-error' role='alert'>{error}</p>}
+          <button type='submit'>Submit Form</button>
         </form>
       </div>
     </>

@@ -13,4 +13,4 @@ Why: the build used to run on every start, so each cold start waited for it. Now
 
 Rollback: Render dashboard, Events, Rollback to previous deploy, and set Build Command back to the old value.
 
-After deploy: `scripts/smoke.sh https://<service>.onrender.com` (home, tickets API, 404 handling, cold-start timing).
+After deploy: `scripts/smoke.sh https://<service>.onrender.com` (home, client route, 404 handling for API and missing assets, cold-start timing).
