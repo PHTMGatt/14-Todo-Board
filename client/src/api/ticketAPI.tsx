@@ -89,14 +89,11 @@ const readTickets = (): TicketData[] => {
   }
 };
 
+// Throws when the browser refuses the write (storage full or blocked), so the caller can tell the user.
 const writeTickets = (tickets: TicketData[]) => {
   if (typeof window === 'undefined') return;
 
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
-  } catch (error) {
-    console.warn('Kanban changes could not be persisted locally.', error);
-  }
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
 };
 
 const retrieveTickets = async (): Promise<TicketData[]> => {

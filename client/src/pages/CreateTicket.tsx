@@ -4,6 +4,7 @@ import { createTicket } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
 import { UserData } from '../interfaces/UserData';
 import { retrieveUsers } from '../api/userAPI';
+import SaveError from '../components/SaveError';
 
 const CreateTicket = () => {
   const [newTicket, setNewTicket] = useState<TicketData | undefined>(
@@ -16,6 +17,8 @@ const CreateTicket = () => {
       assignedUser: null
     }
   );
+
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const navigate = useNavigate();
 
@@ -36,9 +39,14 @@ const CreateTicket = () => {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (newTicket){
-      const data = await createTicket(newTicket);
-      console.log(data);
-      navigate('/');
+      try {
+        const data = await createTicket(newTicket);
+        console.log(data);
+        navigate('/');
+      } catch (err) {
+        console.error('Failed to save ticket:', err);
+        setSaveFailed(true);
+      }
     }
   }
 
@@ -110,6 +118,7 @@ const CreateTicket = () => {
             )
           }
           </select>
+          {saveFailed && <SaveError />}
           <button type='submit' onSubmit={handleSubmit}>Submit Form</button>
         </form>
       </div>

@@ -3,9 +3,11 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { retrieveTicket, updateTicket } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
+import SaveError from '../components/SaveError';
 
 const EditTicket = () => {
   const [ticket, setTicket] = useState<TicketData | undefined>();
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -24,11 +26,16 @@ const EditTicket = () => {
     };
   }, [ticketId]);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (ticket && ticket.id !== null){
-      updateTicket(ticket.id, ticket);
-      navigate('/');
+      try {
+        await updateTicket(ticket.id, ticket);
+        navigate('/');
+      } catch (err) {
+        console.error('Failed to save ticket:', err);
+        setSaveFailed(true);
+      }
     }
     else{
       console.error('Ticket data is undefined.');
@@ -77,6 +84,7 @@ const EditTicket = () => {
                 value={ticket.description || ''}
                 onChange={handleTextAreaChange}
               />
+              {saveFailed && <SaveError />}
               <button type='submit'>Submit Form</button>
             </form>
           ) : (

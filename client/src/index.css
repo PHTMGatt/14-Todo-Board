@@ -541,6 +541,13 @@ main {
   box-shadow: 0 10px 24px rgba(22, 126, 232, 0.22);
 }
 
+.form-error {
+  margin: 1.2rem 0 0;
+  color: #ffb7c0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
 .login-notice {
   display: grid;
   place-items: center;
