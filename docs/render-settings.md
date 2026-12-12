@@ -13,4 +13,4 @@ Why: the build used to run on every start, so each cold start waited for it. Now
 
 Rollback: Render dashboard, Events, Rollback to previous deploy, and set Build Command back to the old value.
 
-After deploy: `scripts/smoke.sh https://<service>.onrender.com` (home, tickets API, 404 handling, cold-start timing).
+After deploy: `scripts/smoke.sh https://<service>.onrender.com` (home page, direct `/edit` visit, security headers, built script, cold-start timing). It needs `NODE_ENV=production` on the service: without it the HTTPS-only header is missing and the check fails.

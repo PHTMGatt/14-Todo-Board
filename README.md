@@ -69,8 +69,10 @@ This runs the server on port 3001 (nodemon) and the Vite dev server on `http://l
 | `npm start` | Serve the built app on `PORT` (default 3001) |
 | `npm run start:dev` | Server + Vite dev server together |
 | `cd client && npm run lint` | ESLint the client |
+| `npm test` | Check the built app: security headers, error pages and failed saves (run `npm run build` first) |
+| `scripts/smoke.sh <url>` | Check a live deploy the same way |
 
-There is no test suite. CI (`security-low`) runs a secrets scan, `npm audit` and the build on every pull request.
+The tests need `bash` and `curl` (on Windows, run them from Git Bash). CI (`security-low`) runs a secrets scan, `npm audit`, the build and the tests on every pull request.
 
 > **Note:** the Login page is a leftover from the original JWT version. The server no longer exposes `/auth/login`, so logging in does nothing; the board works without it. The old Sequelize models, controllers and seeds were removed along with their dependencies; `server/db/schema.sql` is kept only as a reference.
 

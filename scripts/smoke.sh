@@ -1,15 +1,29 @@
 #!/usr/bin/env bash
 # Post-deploy smoke check. Usage: scripts/smoke.sh https://your-service.onrender.com
+# Fails unless the home page and a direct visit to /edit answer with every production security header,
+# and the built script the home page names is really served.
 set -u
 BASE="${1:?usage: smoke.sh <base-url>}"; BASE="${BASE%/}"
 fail=0
-check() { # name path expected-status
-  code=$(curl -s -o /dev/null -m 60 -w '%{http_code}' "$BASE$2")
-  if [ "$code" = "$3" ]; then echo "PASS $1 ($code)"; else echo "FAIL $1 (got $code, want $3)"; fail=1; fi
+check() { # name text wanted-pattern
+  if grep -qiE -- "$3" <<< "$2"; then echo "PASS $1"; else echo "FAIL $1 (want $3)"; fail=1; fi
+}
+page() { # name path
+  local reply
+  reply=$(curl -s -o /dev/null -D - -m 60 -w 'status: %{http_code}\n' "$BASE$2" | tr -d '\r')
+  check "$1 status" "$reply" '^status: 200$'
+  check "$1 x-content-type-options" "$reply" '^x-content-type-options: nosniff$'
+  check "$1 x-frame-options" "$reply" '^x-frame-options: DENY$'
+  check "$1 referrer-policy" "$reply" '^referrer-policy: strict-origin-when-cross-origin$'
+  check "$1 content-security-policy" "$reply" "^content-security-policy: default-src 'self';.*frame-ancestors 'none'"
+  # Sent only when NODE_ENV is production.
+  check "$1 strict-transport-security" "$reply" '^strict-transport-security: max-age=[1-9]'
 }
 start=$(date +%s)
-check "home page" "/" 200
+page "home page" "/"
 echo "first response took $(( $(date +%s) - start ))s (cold start)"
-check "tickets api" "/api/tickets" 200
-check "unknown api is not a 5xx" "/api/nope" 404
+page "direct /edit visit" "/edit"
+# Unknown addresses answer with the home page, so the type matters as much as the status.
+script=$(curl -s -m 60 "$BASE/" | grep -oE '/assets/[^"]+\.js' | head -n 1)
+check "built script" "$(curl -s -o /dev/null -m 60 -w '%{http_code} %{content_type}' "$BASE${script:-/no-script-on-the-home-page}")" '^200 (text|application)/javascript'
 exit $fail

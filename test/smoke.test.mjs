@@ -1,0 +1,75 @@
+// Checks on the smoke check that guards a release. Run npm run build first.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import http from 'node:http';
+import test from 'node:test';
+import { root, startServer } from './helpers.mjs';
+
+async function smoke(url) {
+  const child = spawn('bash', ['scripts/smoke.sh', url], { cwd: root });
+  let output = '';
+  child.stdout.on('data', (text) => { output += text; });
+  const [code] = await once(child, 'close');
+  return { code, output };
+}
+
+const goodHeaders = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'content-security-policy': "default-src 'self'; object-src 'none'; frame-ancestors 'none'",
+  'strict-transport-security': 'max-age=31536000',
+};
+
+// A stand-in for the live site. One page can lose or change a header, and the built script can be missing.
+async function site(t, { page, header, value, script = true } = {}) {
+  const server = http.createServer((req, res) => {
+    const headers = { ...goodHeaders, 'content-type': 'text/html' };
+    if (req.url === page) {
+      if (value) headers[header] = value; else delete headers[header];
+    }
+    if (script && req.url === '/assets/index-abc123.js') headers['content-type'] = 'text/javascript';
+    res.writeHead(200, headers).end('<script type="module" src="/assets/index-abc123.js"></script>');
+  }).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+test('smoke check passes on the built app in production mode', async (t) => {
+  const { code, output } = await smoke(await startServer(t, { mode: 'production' }));
+  assert.equal(code, 0, output);
+  assert.doesNotMatch(output, /FAIL/);
+  assert.match(output, /PASS built script/);
+});
+
+test('smoke check fails on the built app without production mode', async (t) => {
+  const { code, output } = await smoke(await startServer(t));
+  assert.equal(code, 1);
+  assert.match(output, /FAIL home page strict-transport-security/);
+  assert.match(output, /FAIL direct \/edit visit strict-transport-security/);
+});
+
+for (const [name, page] of [['home page', '/'], ['direct /edit visit', '/edit']]) {
+  for (const header of Object.keys(goodHeaders)) {
+    test(`smoke check fails when the ${name} has no ${header}`, async (t) => {
+      const { code, output } = await smoke(await site(t, { page, header }));
+      assert.equal(code, 1);
+      assert.match(output, new RegExp(`^FAIL ${name} ${header}`, 'm'));
+      assert.match(output, /^PASS built script/m);
+    });
+  }
+}
+
+test('smoke check fails when the content policy lets in any site', async (t) => {
+  const { code, output } = await smoke(await site(t, { page: '/', header: 'content-security-policy', value: "default-src *; frame-ancestors 'none'" }));
+  assert.equal(code, 1);
+  assert.match(output, /^FAIL home page content-security-policy/m);
+});
+
+test('smoke check fails when the built script answers with the home page', async (t) => {
+  const { code, output } = await smoke(await site(t, { script: false }));
+  assert.equal(code, 1);
+  assert.match(output, /^FAIL built script/m);
+});
