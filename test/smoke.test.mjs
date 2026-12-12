@@ -18,19 +18,19 @@ const goodHeaders = {
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
   'referrer-policy': 'strict-origin-when-cross-origin',
-  'content-security-policy': "default-src 'self'; object-src 'none'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   'strict-transport-security': 'max-age=31536000',
 };
 
 // A stand-in for the live site. One page can lose or change a header, and the built script can be missing.
-async function site(t, { page, header, value, script = true } = {}) {
+async function site(t, { page, header, value, script = true, empty = false } = {}) {
   const server = http.createServer((req, res) => {
     const headers = { ...goodHeaders, 'content-type': 'text/html' };
     if (req.url === page) {
       if (value) headers[header] = value; else delete headers[header];
     }
     if (script && req.url === '/assets/index-abc123.js') headers['content-type'] = 'text/javascript';
-    res.writeHead(200, headers).end('<script type="module" src="/assets/index-abc123.js"></script>');
+    res.writeHead(200, headers).end(empty && req.url.endsWith('.js') ? '' : '<script type="module" src="/assets/index-abc123.js"></script>');
   }).listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
@@ -66,6 +66,24 @@ test('smoke check fails when the content policy lets in any site', async (t) => 
   const { code, output } = await smoke(await site(t, { page: '/', header: 'content-security-policy', value: "default-src *; frame-ancestors 'none'" }));
   assert.equal(code, 1);
   assert.match(output, /^FAIL home page content-security-policy/m);
+});
+
+for (const [name, header, value] of [
+  ['the content policy lets scripts in from anywhere', 'content-security-policy', goodHeaders['content-security-policy'] + '; script-src *'],
+  ['the content policy allows framing', 'content-security-policy', goodHeaders['content-security-policy'].replace("frame-ancestors 'none'", 'frame-ancestors *')],
+  ['browsers keep to the secure address for only a second', 'strict-transport-security', 'max-age=1'],
+]) {
+  test(`smoke check fails when ${name}`, async (t) => {
+    const { code, output } = await smoke(await site(t, { page: '/', header, value }));
+    assert.equal(code, 1);
+    assert.match(output, new RegExp(`^FAIL home page ${header}`, 'm'));
+  });
+}
+
+test('smoke check fails when the built script is empty', async (t) => {
+  const { code, output } = await smoke(await site(t, { empty: true }));
+  assert.equal(code, 1);
+  assert.match(output, /^FAIL built script/m);
 });
 
 test('smoke check fails when the built script answers with the home page', async (t) => {
