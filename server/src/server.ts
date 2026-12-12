@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 dotenv.config({ quiet: true });
 
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'path';
 
 const app = express();
@@ -38,6 +38,14 @@ app.use(express.static(clientDistPath));
 // so the production server only needs to serve the React application.
 app.get('/{*splat}', (_req, res) => {
   res.sendFile(path.join(clientDistPath, 'index.html'));
+});
+
+// The last stop for every error. Express would otherwise show its stack trace and file paths to the visitor.
+app.use((err: Error & { status?: number }, _req: Request, res: Response, next: NextFunction) => {
+  console.error('Request failed:', err.message);
+  if (res.headersSent) return next(err);
+  const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 500;
+  res.status(status).type('text').send('Could not open this page.');
 });
 
 app.listen(PORT, () => {
