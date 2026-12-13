@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { MouseEventHandler } from 'react';
+import { MouseEventHandler, useState } from 'react';
+import SaveError from './SaveError';
 
 import { TicketData } from '../interfaces/TicketData';
 import { ApiMessage } from '../interfaces/ApiMessage';
@@ -10,13 +11,17 @@ interface TicketCardProps {
 }
 
 const TicketCard = ({ ticket, deleteTicket }: TicketCardProps) => {
+  const [deleteFailed, setDeleteFailed] = useState(false);
+
   const handleDelete: MouseEventHandler<HTMLButtonElement> = async (event) => {
     const ticketId = Number(event.currentTarget.value);
     if (!Number.isNaN(ticketId)) {
       try {
         await deleteTicket(ticketId);
+        setDeleteFailed(false);
       } catch (error) {
         console.error('Failed to delete ticket:', error);
+        setDeleteFailed(true);
       }
     }
   };
@@ -48,6 +53,7 @@ const TicketCard = ({ ticket, deleteTicket }: TicketCardProps) => {
           Delete
         </button>
       </div>
+      {deleteFailed && <SaveError>Couldn’t delete your ticket. Please try again.</SaveError>}
     </article>
   );
 };

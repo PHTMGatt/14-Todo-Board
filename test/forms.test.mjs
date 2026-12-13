@@ -85,3 +85,28 @@ test('saving a deleted ticket explains the deletion and keeps the draft', async 
   assert.deepEqual(routes, []);
   assert.ok(JSON.parse(stored).every(({ id }) => id !== 1));
 });
+
+test('a failed delete shows an alert on the ticket and allows a retry', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const attempts = [];
+  const render = view('components/TicketCard', { props: {
+    ticket: { id: 7, name: 'Keep me' },
+    async deleteTicket(id) {
+      attempts.push(id);
+      if (attempts.length === 1) throw new Error('Storage is blocked');
+      return { message: 'Ticket deleted successfully' };
+    },
+  } });
+  const remove = () => {
+    const button = render().find(({ props }) => props.className === 'deleteBtn');
+    return button.props.onClick({ currentTarget: { value: button.props.value } });
+  };
+  const alert = () => render().find(({ props }) => props.role === 'alert');
+  assert.equal(alert(), undefined);
+  await remove();
+  assert.ok(alert(), 'no delete alert appeared');
+  assert.match(alert().props.children, /couldn’t delete/i);
+  await remove();
+  assert.deepEqual(attempts, [7, 7]);
+  assert.equal(alert(), undefined);
+});
