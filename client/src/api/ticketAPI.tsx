@@ -110,7 +110,8 @@ const retrieveTicket = async (id: number | null): Promise<TicketData> => {
 
 const createTicket = async (body: TicketData): Promise<TicketData> => {
   const tickets = readTickets();
-  const nextId = tickets.reduce((maxId, ticket) => Math.max(maxId, ticket.id || 0), 0) + 1;
+  // Never a deleted ticket's number again: an edit form still open on that one would overwrite this ticket.
+  const nextId = tickets.reduce((maxId, ticket) => Math.max(maxId, ticket.id || 0), Date.now()) + 1;
   const ticket = hydrateTicket({ ...body, id: nextId });
 
   writeTickets([...tickets, ticket]);
