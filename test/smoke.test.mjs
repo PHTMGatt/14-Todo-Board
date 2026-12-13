@@ -23,14 +23,14 @@ const goodHeaders = {
 };
 
 // A stand-in for the live site. One page can lose or change a header, and the built script can be missing.
-async function site(t, { page, header, value, script = true, empty = false } = {}) {
+async function site(t, { page, header, value, script = true, body = 'console.log(1)' } = {}) {
   const server = http.createServer((req, res) => {
     const headers = { ...goodHeaders, 'content-type': 'text/html' };
     if (req.url === page) {
       if (value) headers[header] = value; else delete headers[header];
     }
     if (script && req.url === '/assets/index-abc123.js') headers['content-type'] = 'text/javascript';
-    res.writeHead(200, headers).end(empty && req.url.endsWith('.js') ? '' : '<script type="module" src="/assets/index-abc123.js"></script>');
+    res.writeHead(200, headers).end(script && req.url.endsWith('.js') ? body : '<script type="module" src="/assets/index-abc123.js"></script>');
   }).listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
@@ -81,7 +81,7 @@ for (const [name, header, value] of [
 }
 
 test('smoke check fails when the built script is empty', async (t) => {
-  const { code, output } = await smoke(await site(t, { empty: true }));
+  const { code, output } = await smoke(await site(t, { body: '' }));
   assert.equal(code, 1);
   assert.match(output, /^FAIL built script/m);
 });
@@ -89,5 +89,11 @@ test('smoke check fails when the built script is empty', async (t) => {
 test('smoke check fails when the built script answers with the home page', async (t) => {
   const { code, output } = await smoke(await site(t, { script: false }));
   assert.equal(code, 1);
+  assert.match(output, /^FAIL built script/m);
+});
+
+test('smoke check fails when HTML is served as JavaScript', async (t) => {
+  const { code, output } = await smoke(await site(t, { body: '\n  <!doctype html><title>Home</title>' }));
+  assert.equal(code, 1, 'HTML passed the built script check');
   assert.match(output, /^FAIL built script/m);
 });

@@ -26,5 +26,14 @@ echo "first response took $(( $(date +%s) - start ))s (cold start)"
 page "direct /edit visit" "/edit"
 # Unknown addresses answer with the home page, so the type matters as much as the status.
 script=$(curl -s -m 60 "$BASE/" | grep -oE '/assets/[^"]+\.js' | head -n 1)
-check "built script" "$(curl -s -o /dev/null -m 60 -w '%{http_code} %{content_type} %{size_download}' "$BASE${script:-/no-script-on-the-home-page}")" '^200 (text|application)/javascript.* [1-9][0-9]*$'
+if reply=$(curl -s -m 60 -w '\n%{http_code} %{content_type} %{size_download}' "$BASE${script:-/no-script-on-the-home-page}"); then
+  body=${reply%$'\n'*}
+  if [[ $body =~ [^[:space:]] && ! $body =~ ^[[:space:]]*'<' ]]; then
+    check "built script" "${reply##*$'\n'}" '^200 (text|application)/javascript(;.*)? [1-9][0-9]*$'
+  else
+    echo "FAIL built script (empty or HTML body)"; fail=1
+  fi
+else
+  echo "FAIL built script (download failed)"; fail=1
+fi
 exit $fail
