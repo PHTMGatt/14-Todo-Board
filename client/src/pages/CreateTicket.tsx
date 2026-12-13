@@ -98,6 +98,7 @@ const CreateTicket = () => {
           />
           <label htmlFor='tUserId'>User's ID</label>
           <select
+            id='tUserId'
             name='assignedUserId'
             value={newTicket?.assignedUserId || ''}
             onChange={handleUserChange}
@@ -110,7 +111,6 @@ const CreateTicket = () => {
               )
             }) : (
             <textarea 
-              id='tUserId'
               name='assignedUserId'
               value={newTicket?.assignedUserId || 0}
               onChange={handleTextAreaChange}
