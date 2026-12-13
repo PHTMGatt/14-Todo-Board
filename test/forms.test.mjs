@@ -25,17 +25,63 @@ function load(file, mocks) {
 
 function* elements(node) {
   if (!node?.props) return;
+  if (typeof node.type === 'function') {
+    yield* elements(node.type(node.props));
+    return;
+  }
   yield node;
   for (const child of [node.props.children].flat(Infinity)) yield* elements(child);
 }
 
-test('the assignee label names the create form select', () => {
-  const CreateTicket = load(path.join(root, 'client/src/pages/CreateTicket.tsx'), {
-    react: { useState: (value) => [value], useEffect() {} },
-    'react-router-dom': { useNavigate() {} },
+// Render the component again after an event, keeping its state between calls.
+function view(file, { props = {}, location = {}, navigate = () => {} } = {}) {
+  const state = [];
+  let cursor = 0;
+  let first = true;
+  const Component = load(path.join(root, 'client/src', file + '.tsx'), {
+    react: {
+      useState(initial) {
+        const i = cursor++;
+        if (first) state[i] = initial;
+        return [state[i], (next) => { state[i] = typeof next === 'function' ? next(state[i]) : next; }];
+      },
+      useEffect(effect) { if (first) effect(); },
+    },
+    'react-router-dom': { useNavigate: () => navigate, useLocation: () => location },
   }).default;
-  const form = [...elements(CreateTicket())];
+  return () => {
+    cursor = 0;
+    const tree = [...elements(Component(props))];
+    first = false;
+    return tree;
+  };
+}
+
+test('the assignee label names the create form select', () => {
+  const form = view('pages/CreateTicket')();
   const label = form.find(({ type, props }) => type === 'label' && props.children === "User's ID");
   const select = form.find(({ type, props }) => type === 'select' && props.name === 'assignedUserId');
   assert.equal(select.props.id, label.props.htmlFor, 'the assignee label has no matching select');
+});
+
+test('saving a deleted ticket explains the deletion and keeps the draft', async (t) => {
+  let stored;
+  t.mock.method(console, 'error', () => {});
+  t.after(() => { delete globalThis.window; });
+  globalThis.window = { localStorage: { getItem: () => stored, setItem: (_, value) => { stored = value; } } };
+  const routes = [];
+  const render = view('pages/EditTicket', { location: { state: { id: 1 } }, navigate: (url) => routes.push(url) });
+  render();
+  await Promise.resolve();
+  const name = () => render().find(({ props }) => props.id === 'tName');
+  name().props.onChange({ target: { name: 'name', value: 'My unsaved draft' } });
+  stored = JSON.stringify(JSON.parse(stored).filter(({ id }) => id !== 1));
+  await render().find(({ type }) => type === 'form').props.onSubmit({ preventDefault() {} });
+
+  const alert = render().find(({ props }) => props.role === 'alert');
+  assert.match(alert.props.children, /ticket was deleted/i);
+  assert.doesNotMatch(alert.props.children, /try again/i);
+  assert.equal(name().props.value, 'My unsaved draft');
+  assert.deepEqual(routes, []);
+  assert.ok(JSON.parse(stored).every(({ id }) => id !== 1));
 });

@@ -118,13 +118,15 @@ const createTicket = async (body: TicketData): Promise<TicketData> => {
   return ticket;
 };
 
+export class TicketNotFoundError extends Error {}
+
 const updateTicket = async (ticketId: number, body: TicketData): Promise<TicketData> => {
   const tickets = readTickets();
   const updated = hydrateTicket({ ...body, id: ticketId });
   const index = tickets.findIndex((ticket) => ticket.id === ticketId);
 
   if (index === -1) {
-    throw new Error('Ticket not found');
+    throw new TicketNotFoundError('Ticket not found');
   }
 
   const nextTickets = [...tickets];

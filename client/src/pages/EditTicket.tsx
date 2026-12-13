@@ -1,13 +1,13 @@
 import { useState, useEffect, FormEvent, ChangeEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { retrieveTicket, updateTicket } from '../api/ticketAPI';
+import { retrieveTicket, TicketNotFoundError, updateTicket } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
 import SaveError from '../components/SaveError';
 
 const EditTicket = () => {
   const [ticket, setTicket] = useState<TicketData | undefined>();
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<'deleted' | 'failed' | null>(null);
 
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -34,7 +34,7 @@ const EditTicket = () => {
         navigate('/');
       } catch (err) {
         console.error('Failed to save ticket:', err);
-        setSaveFailed(true);
+        setSaveError(err instanceof TicketNotFoundError ? 'deleted' : 'failed');
       }
     }
     else{
@@ -84,7 +84,9 @@ const EditTicket = () => {
                 value={ticket.description || ''}
                 onChange={handleTextAreaChange}
               />
-              {saveFailed && <SaveError />}
+              {saveError && (
+                <SaveError>{saveError === 'deleted' ? 'This ticket was deleted. Your text is still here.' : undefined}</SaveError>
+              )}
               <button type='submit'>Submit Form</button>
             </form>
           ) : (
