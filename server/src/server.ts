@@ -48,6 +48,7 @@ app.use((err: Error & { status?: number }, _req: Request, res: Response, next: N
   res.status(status).type('text').send('Could not open this page.');
 });
 
-app.listen(PORT, () => {
+const listenAddress = process.env.HOST ? { port: PORT, host: process.env.HOST } : PORT;
+app.listen(listenAddress, () => {
   console.log(`Server is listening on port ${PORT}`);
 });

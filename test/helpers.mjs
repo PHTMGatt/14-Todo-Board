@@ -15,7 +15,7 @@ async function freePort() {
 
 // Run the built server on this computer only for one test. Returns its address.
 export async function startServer(t, { mode, cwd = path.join(root, 'server') } = {}) {
-  const env = { ...process.env, PORT: String(await freePort()) };
+  const env = { ...process.env, HOST: '127.0.0.1', PORT: String(await freePort()) };
   if (mode) env.NODE_ENV = mode; else delete env.NODE_ENV;
   const child = spawn(process.execPath, [path.join(root, 'server/dist/server.js')], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
   t.after(() => child.kill());

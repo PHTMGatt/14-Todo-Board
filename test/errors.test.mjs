@@ -15,3 +15,10 @@ for (const mode of [undefined, 'production']) {
     assert.equal(await missing.text(), 'Could not open this page.');
   });
 }
+
+test('the test server only accepts connections on its chosen loopback address', async (t) => {
+  const address = new URL(await startServer(t));
+  assert.equal((await fetch(address)).status, 200);
+  address.hostname = '127.0.0.2';
+  await assert.rejects(fetch(address), (err) => err.cause?.code === 'ECONNREFUSED');
+});
