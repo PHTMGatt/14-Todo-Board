@@ -41,7 +41,7 @@ const TicketCard = ({ ticket, deleteTicket }: TicketCardProps) => {
       </div>
 
       <div className='ticket-actions'>
-        <Link to='/edit' state={{ id: ticket.id }} className='editBtn'>
+        <Link to={`/edit?id=${ticket.id}`} state={{ id: ticket.id }} className='editBtn'>
           Edit
         </Link>
         <button

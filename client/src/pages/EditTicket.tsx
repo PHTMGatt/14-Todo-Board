@@ -10,9 +10,10 @@ const EditTicket = () => {
   const [saveError, setSaveError] = useState<'deleted' | 'failed' | null>(null);
 
   const navigate = useNavigate();
-  const { state } = useLocation();
+  const { state, search } = useLocation();
 
-  const ticketId = (state as Pick<TicketData, 'id'> | null)?.id ?? null;
+  const addressId = new URLSearchParams(search).get('id');
+  const ticketId = addressId === null ? (state as Pick<TicketData, 'id'> | null)?.id ?? null : Number(addressId);
 
   useEffect(() => {
     let ignore = false;

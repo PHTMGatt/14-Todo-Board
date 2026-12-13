@@ -47,7 +47,7 @@ function view(file, { props = {}, location = {}, navigate = () => {} } = {}) {
       },
       useEffect(effect) { if (first) effect(); },
     },
-    'react-router-dom': { useNavigate: () => navigate, useLocation: () => location },
+    'react-router-dom': { Link: client('react-router-dom').Link, useNavigate: () => navigate, useLocation: () => location },
   }).default;
   return () => {
     cursor = 0;
@@ -109,4 +109,28 @@ test('a failed delete shows an alert on the ticket and allows a retry', async (t
   await remove();
   assert.deepEqual(attempts, [7, 7]);
   assert.equal(alert(), undefined);
+});
+
+test('the Edit address opens the same ticket with or without navigation state', async () => {
+  const { createElement } = client('react');
+  const { renderToStaticMarkup } = client('react-dom/server');
+  const { MemoryRouter } = client('react-router-dom');
+  const ticket = { id: 2, name: 'Test the API' };
+  const card = view('components/TicketCard', { props: { ticket } })();
+  const link = card.find(({ props }) => props.className === 'editBtn');
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, link));
+  const address = new URL(html.match(/href="([^"]+)"/)[1], 'http://localhost');
+  assert.equal(address.pathname, '/edit');
+
+  for (const location of [
+    { search: address.search, state: null },
+    { search: address.search, state: link.props.state },
+    { search: '', state: { id: ticket.id } },
+  ]) {
+    const render = view('pages/EditTicket', { location });
+    render();
+    await Promise.resolve();
+    const name = render().find(({ props }) => props.id === 'tName');
+    assert.equal(name?.props.value, ticket.name, 'the edit form lost its ticket');
+  }
 });
