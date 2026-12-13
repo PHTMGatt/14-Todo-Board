@@ -18,7 +18,7 @@ const chrome = [
 
 // Open a page in a browser of its own: no window, own profile, no network beyond this computer.
 // Returns a function that runs code in the page. The browser closes when the test ends, however it ends.
-async function openPage(t, url) {
+async function openPage(t, url, width) {
   const child = spawn(chrome, [
     '--headless=new', '--remote-debugging-port=0', '--no-first-run', '--disable-gpu',
     `--user-data-dir=${path.join(root, 'client/node_modules/.cache/save-test-browser')}`,
@@ -59,6 +59,9 @@ async function openPage(t, url) {
 
   const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
+  if (width) {
+    await call('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: false }, sessionId);
+  }
   await call('Page.navigate', { url }, sessionId);
   return async (code, ...args) => {
     const expression = `(${code})(...${JSON.stringify(args)})`;
@@ -122,3 +125,20 @@ for (const [name, open, form] of [['new', '#create-ticket-link', '/create'], ['e
     assert.equal(saved.stored, true);
   });
 }
+
+test('a long ticket name wraps inside its card on a phone', { skip: !chrome && 'no Chrome found', timeout: 60000 }, async (t) => {
+  const run = await openPage(t, await startServer(t), 390);
+  const fits = await run(async () => {
+    let title;
+    while (!(title = document.querySelector('.ticket-card h3'))) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    title.textContent = 'W'.repeat(200);
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const lines = [...range.getClientRects()];
+    const card = title.closest('article').getBoundingClientRect();
+    return lines.length > 1 && lines.every((line) => line.left >= card.left && line.right <= card.right);
+  });
+  assert.ok(fits, 'the ticket name is clipped');
+});
