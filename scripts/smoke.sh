@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Post-deploy smoke check. Usage: scripts/smoke.sh https://your-service.onrender.com
-# Fails unless the home page and a direct visit to /edit answer with every production security header,
-# and the built script the home page names is really served.
+# Fails unless the home page and a direct visit to /edit answer with every production security header and
+# load the app, and the built script and stylesheet are really served.
+# It cannot run the app, so open the board as well.
 set -u
 BASE="${1:?usage: smoke.sh <base-url>}"; BASE="${BASE%/}"
 fail=0
@@ -24,16 +25,24 @@ start=$(date +%s)
 page "home page" "/"
 echo "first response took $(( $(date +%s) - start ))s (cold start)"
 page "direct /edit visit" "/edit"
-# Unknown addresses answer with the home page, so the type matters as much as the status.
-script=$(curl -s -m 60 "$BASE/" | grep -oE '/assets/[^"]+\.js' | head -n 1)
-if reply=$(curl -s -m 60 -w '\n%{http_code} %{content_type} %{size_download}' "$BASE${script:-/no-script-on-the-home-page}"); then
-  body=${reply%$'\n'*}
-  if [[ $body =~ [^[:space:]] && ! $body =~ ^[[:space:]]*'<' ]]; then
-    check "built script" "${reply##*$'\n'}" '^200 (text|application)/javascript(;.*)? [1-9][0-9]*$'
+home=$(curl -s -m 60 "$BASE/")
+script=$(grep -oE '/assets/[^"]+\.js' <<< "$home" | head -n 1)
+style=$(grep -oE '/assets/[^"]+\.css' <<< "$home" | head -n 1)
+check "home page content" "$home" 'id="root"'
+# Every address gets the same page, so /edit must be the home page too.
+if [[ -n $script && $(curl -s -m 60 "$BASE/edit") == "$home" ]]; then echo "PASS direct /edit visit content"
+else echo "FAIL direct /edit visit content (want the home page with its script)"; fail=1; fi
+
+# A missing file also answers 200 with the home page, so the type and a piece of the app's own code must match.
+file() { # name path wanted-type text-only-the-real-file-has
+  local reply
+  if [[ -n $2 ]] && reply=$(curl -s -m 60 -w '\n%{http_code} %{content_type}' "$BASE$2"); then
+    check "$1 type" "${reply##*$'\n'}" "^200 $3(;.*)?$"
+    if grep -qF -- "$4" <<< "${reply%$'\n'*}"; then echo "PASS $1 content"; else echo "FAIL $1 content (no $4 in it)"; fail=1; fi
   else
-    echo "FAIL built script (empty or HTML body)"; fail=1
+    echo "FAIL $1 (not named on the home page, or download failed)"; fail=1
   fi
-else
-  echo "FAIL built script (download failed)"; fail=1
-fi
+}
+file "built script" "$script" '(text|application)/javascript' 'kanban-demo-tickets-v1'
+file "stylesheet" "$style" 'text/css' '.ticket-card'
 exit $fail

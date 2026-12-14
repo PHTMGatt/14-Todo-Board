@@ -22,20 +22,29 @@ const goodHeaders = {
   'strict-transport-security': 'max-age=31536000',
 };
 
-// A stand-in for the live site. One page can lose or change a header, and the built script can be missing.
-async function site(t, { page, header, value, script = true, body = 'console.log(1)' } = {}) {
+const homePage = '<div id="root"></div><script type="module" src="/assets/index-abc123.js"></script><link rel="stylesheet" href="/assets/index-abc123.css">';
+
+// A stand-in for the live site. One page can lose or change a header, and each file can be missing or have another body.
+// Like the real server, it answers a missing file with the home page.
+async function site(t, { page, header, value, home = homePage, edit = home, script = 'const key="kanban-demo-tickets-v1";', style = '.ticket-card{color:red}' } = {}) {
+  const files = { '/edit': ['text/html', edit], '/assets/index-abc123.js': ['text/javascript', script], '/assets/index-abc123.css': ['text/css', style] };
   const server = http.createServer((req, res) => {
-    const headers = { ...goodHeaders, 'content-type': 'text/html' };
+    const [type, body] = files[req.url]?.[1] == null ? ['text/html', home] : files[req.url];
+    const headers = { ...goodHeaders, 'content-type': type };
     if (req.url === page) {
       if (value) headers[header] = value; else delete headers[header];
     }
-    if (script && req.url === '/assets/index-abc123.js') headers['content-type'] = 'text/javascript';
-    res.writeHead(200, headers).end(script && req.url.endsWith('.js') ? body : '<script type="module" src="/assets/index-abc123.js"></script>');
+    res.writeHead(200, headers).end(body);
   }).listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
   return `http://127.0.0.1:${server.address().port}`;
 }
+
+test('smoke check passes on the stand-in site', async (t) => {
+  const { code, output } = await smoke(await site(t));
+  assert.equal(code, 0, output);
+});
 
 test('smoke check passes on the built app in production mode', async (t) => {
   const { code, output } = await smoke(await startServer(t, { mode: 'production' }));
@@ -80,20 +89,22 @@ for (const [name, header, value] of [
   });
 }
 
-test('smoke check fails when the built script is empty', async (t) => {
-  const { code, output } = await smoke(await site(t, { body: '' }));
-  assert.equal(code, 1);
-  assert.match(output, /^FAIL built script/m);
-});
-
-test('smoke check fails when the built script answers with the home page', async (t) => {
-  const { code, output } = await smoke(await site(t, { script: false }));
-  assert.equal(code, 1);
-  assert.match(output, /^FAIL built script/m);
-});
-
-test('smoke check fails when HTML is served as JavaScript', async (t) => {
-  const { code, output } = await smoke(await site(t, { body: '\n  <!doctype html><title>Home</title>' }));
-  assert.equal(code, 1, 'HTML passed the built script check');
-  assert.match(output, /^FAIL built script/m);
-});
+// Every one of these gives the visitor a blank or bare board.
+for (const [name, broken, check] of [
+  ['the built script is empty', { script: '' }, 'built script'],
+  ['the built script holds only a comment', { script: '/* nothing here */\n// or here' }, 'built script'],
+  ['the built script is missing', { script: null }, 'built script'],
+  ['HTML is served as JavaScript', { script: '\n  <!doctype html><title>Home</title>' }, 'built script'],
+  ['the stylesheet is missing', { style: null }, 'stylesheet'],
+  ['the stylesheet is empty', { style: '' }, 'stylesheet'],
+  ['the home page names no stylesheet', { home: homePage.replace(/<link.*/, '') }, 'stylesheet'],
+  ['the home page has nowhere to show the board', { home: homePage.replace('id="root"', '') }, 'home page content'],
+  ['a direct /edit visit is empty', { edit: '' }, 'direct /edit visit content'],
+  ['a direct /edit visit has no script', { edit: '<div id="root"></div>' }, 'direct /edit visit content'],
+]) {
+  test(`smoke check fails when ${name}`, async (t) => {
+    const { code, output } = await smoke(await site(t, broken));
+    assert.equal(code, 1, output);
+    assert.match(output, new RegExp(`^FAIL ${check}`, 'm'));
+  });
+}
