@@ -54,19 +54,36 @@ for (const [name, unreadable] of [
   ['not a list', '{"id":1,"name":"My real ticket"}'],
   ['a list with something else in it', '[{"id":1,"name":"My real ticket"},null]'],
   ['a list of plain text', '["My real ticket"]'],
+  ['a list inside the list', '[["My real ticket"]]'],
+  ['a ticket without a number', '[{"name":"My real ticket"}]'],
+  ['a ticket with text for a number', '[{"id":"one","name":"My real ticket"}]'],
+  ['a name that is not text', '[{"id":1,"name":{"en":"My real ticket"}}]'],
+  ['a person that is not a number', '[{"id":1,"name":"My real ticket","assignedUserId":"Sam"}]'],
+  ['empty text', ''],
+  ['the word null', 'null'],
 ]) {
   test(`saved tickets that cannot be read are never replaced: ${name}`, async () => {
-    let stored = unreadable;
-    globalThis.window = { localStorage: { getItem: () => stored, setItem: (_, value) => { stored = value; } } };
+    const written = [];
+    globalThis.window = { localStorage: { getItem: () => unreadable, setItem: (_, value) => written.push(value) } };
     const ticket = { id: 1, name: 'New', description: '', status: 'Todo', assignedUserId: 1, assignedUser: null };
 
     await assert.rejects(retrieveTickets(), UnreadableTicketsError);
     await assert.rejects(createTicket(ticket), UnreadableTicketsError);
     await assert.rejects(updateTicket(1, ticket), UnreadableTicketsError);
     await assert.rejects(deleteTicket(1), UnreadableTicketsError);
-    assert.equal(stored, unreadable);
+    assert.deepEqual(written, []);
   });
 }
+
+test('an empty board is not mistaken for damaged tickets, and a first visit gets the samples', async () => {
+  for (const [first, count] of [['[]', 0], [null, 5]]) {
+    let stored = first;
+    globalThis.window = { localStorage: { getItem: () => stored, setItem: (_, value) => { stored = value; } } };
+    assert.equal((await retrieveTickets()).length, count);
+    await createTicket({ id: null, name: 'New', description: null, status: 'Todo', assignedUserId: null, assignedUser: null });
+    assert.equal((await retrieveTickets()).length, count + 1);
+  }
+});
 
 test('a browser that refuses to read its storage shows the samples and saves nothing', async (t) => {
   t.mock.method(console, 'warn', () => {});

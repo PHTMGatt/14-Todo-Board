@@ -74,13 +74,22 @@ export class UnreadableTicketsError extends Error {
   cause: unknown;
 }
 
+// Every field this app saves, so a record it would change or drop on the next save counts as unreadable.
+const isTicket = (value: unknown): value is TicketData => {
+  if (value === null || typeof value !== 'object') return false;
+  const { id, name, description, status, assignedUserId } = value as Record<string, unknown>;
+  return typeof id === 'number'
+    && [name, description, status].every((text) => text == null || typeof text === 'string')
+    && (assignedUserId == null || typeof assignedUserId === 'number');
+};
+
 const parseTickets = (stored: string): TicketData[] => {
   try {
     const parsed: unknown = JSON.parse(stored);
-    if (!Array.isArray(parsed) || parsed.some((ticket) => ticket === null || typeof ticket !== 'object')) {
+    if (!Array.isArray(parsed) || !parsed.every(isTicket)) {
       throw new Error('Invalid ticket data');
     }
-    return parsed.map((ticket) => hydrateTicket(ticket as TicketData));
+    return parsed.map(hydrateTicket);
   } catch (error) {
     throw new UnreadableTicketsError(error);
   }
@@ -93,7 +102,8 @@ const readTickets = (): TicketData[] => {
   }
 
   const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (stored) return parseTickets(stored);
+  // Only null means nothing was ever saved here.
+  if (stored !== null) return parseTickets(stored);
 
   const seeded = cloneTickets(defaultTickets);
   try {

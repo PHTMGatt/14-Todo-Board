@@ -65,7 +65,7 @@ test('the assignee label names the create form select', () => {
 });
 
 test('saving a deleted ticket explains the deletion and keeps the draft', async (t) => {
-  let stored;
+  let stored = null;
   t.mock.method(console, 'error', () => {});
   t.after(() => { delete globalThis.window; });
   globalThis.window = { localStorage: { getItem: () => stored, setItem: (_, value) => { stored = value; } } };
@@ -112,7 +112,7 @@ test('a failed delete shows an alert on the ticket and allows a retry', async (t
 });
 
 test('deleting a ticket that another tab already deleted takes it off the board', async (t) => {
-  let stored;
+  let stored = null;
   let blocked = false;
   t.mock.method(console, 'error', () => {});
   t.after(() => { delete globalThis.window; });
@@ -168,7 +168,7 @@ test('the Edit address opens the same ticket with or without navigation state', 
 });
 
 test('saved tickets that cannot be read are explained on the board and both forms, and stay saved', async (t) => {
-  let stored;
+  let stored = null;
   t.mock.method(console, 'error', () => {});
   t.after(() => { delete globalThis.window; });
   globalThis.window = { localStorage: { getItem: () => stored, setItem: (_, value) => { stored = value; } } };
