@@ -139,11 +139,8 @@ const deleteTicket = async (ticketId: number): Promise<ApiMessage> => {
   const tickets = readTickets();
   const nextTickets = tickets.filter((ticket) => ticket.id !== ticketId);
 
-  if (nextTickets.length === tickets.length) {
-    throw new Error('Ticket not found');
-  }
-
-  writeTickets(nextTickets);
+  // Already gone, for example deleted in another tab: that is what the visitor asked for.
+  if (nextTickets.length !== tickets.length) writeTickets(nextTickets);
   return { message: 'Ticket deleted successfully' };
 };
 

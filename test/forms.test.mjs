@@ -111,6 +111,38 @@ test('a failed delete shows an alert on the ticket and allows a retry', async (t
   assert.equal(alert(), undefined);
 });
 
+test('deleting a ticket that another tab already deleted takes it off the board', async (t) => {
+  let stored;
+  let blocked = false;
+  t.mock.method(console, 'error', () => {});
+  t.after(() => { delete globalThis.window; });
+  globalThis.window = { localStorage: {
+    getItem: () => stored,
+    setItem: (_, value) => { if (blocked) throw new Error('Storage is blocked'); stored = value; },
+  } };
+  const render = view('pages/Board');
+  const settle = () => new Promise((resolve) => { setImmediate(resolve); });
+  const cards = () => render().filter(({ props }) => props.className === 'deleteBtn').map(({ props }) => props);
+  const remove = (id) => cards().find(({ value }) => value === id).onClick({ currentTarget: { value: id } });
+  const alert = () => render().find(({ props }) => props.role === 'alert');
+  const ids = () => cards().map(({ value }) => value).sort();
+  render();
+  await settle();
+  assert.deepEqual(ids(), ['1', '2', '3', '4', '5']);
+
+  // The other tab deletes ticket 1. This board still shows it.
+  stored = JSON.stringify(JSON.parse(stored).filter(({ id }) => id !== 1));
+  await remove('1');
+  assert.equal(alert(), undefined, 'the board asked to try again');
+  assert.deepEqual(ids(), ['2', '3', '4', '5']);
+
+  // A delete that really fails still says so and keeps the ticket.
+  blocked = true;
+  await remove('2');
+  assert.ok(alert(), 'no delete alert appeared');
+  assert.deepEqual(ids(), ['2', '3', '4', '5']);
+});
+
 test('the Edit address opens the same ticket with or without navigation state', async () => {
   const { createElement } = client('react');
   const { renderToStaticMarkup } = client('react-dom/server');
