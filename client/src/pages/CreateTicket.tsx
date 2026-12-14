@@ -1,9 +1,10 @@
 import { useState, useEffect, FormEvent, ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { createTicket } from '../api/ticketAPI';
+import { createTicket, UnreadableTicketsError } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
 import { UserData } from '../interfaces/UserData';
 import { retrieveUsers } from '../api/userAPI';
+import SaveError from '../components/SaveError';
 
 const CreateTicket = () => {
   const [newTicket, setNewTicket] = useState<TicketData | undefined>(
@@ -16,6 +17,8 @@ const CreateTicket = () => {
       assignedUser: null
     }
   );
+
+  const [saveError, setSaveError] = useState<{ text?: string } | null>(null);
 
   const navigate = useNavigate();
 
@@ -36,9 +39,14 @@ const CreateTicket = () => {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (newTicket){
-      const data = await createTicket(newTicket);
-      console.log(data);
-      navigate('/');
+      try {
+        const data = await createTicket(newTicket);
+        console.log(data);
+        navigate('/');
+      } catch (err) {
+        console.error('Failed to save ticket:', err);
+        setSaveError({ text: err instanceof UnreadableTicketsError ? err.message : undefined });
+      }
     }
   }
 
@@ -90,6 +98,7 @@ const CreateTicket = () => {
           />
           <label htmlFor='tUserId'>User's ID</label>
           <select
+            id='tUserId'
             name='assignedUserId'
             value={newTicket?.assignedUserId || ''}
             onChange={handleUserChange}
@@ -102,7 +111,6 @@ const CreateTicket = () => {
               )
             }) : (
             <textarea 
-              id='tUserId'
               name='assignedUserId'
               value={newTicket?.assignedUserId || 0}
               onChange={handleTextAreaChange}
@@ -110,6 +118,7 @@ const CreateTicket = () => {
             )
           }
           </select>
+          {saveError && <SaveError>{saveError.text}</SaveError>}
           <button type='submit' onSubmit={handleSubmit}>Submit Form</button>
         </form>
       </div>

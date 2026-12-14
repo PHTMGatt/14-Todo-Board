@@ -1,16 +1,19 @@
 import { useState, useEffect, FormEvent, ChangeEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { retrieveTicket, updateTicket } from '../api/ticketAPI';
+import { retrieveTicket, TicketNotFoundError, UnreadableTicketsError, updateTicket } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
+import SaveError from '../components/SaveError';
 
 const EditTicket = () => {
   const [ticket, setTicket] = useState<TicketData | undefined>();
+  const [saveError, setSaveError] = useState<{ text?: string } | null>(null);
 
   const navigate = useNavigate();
-  const { state } = useLocation();
+  const { state, search } = useLocation();
 
-  const ticketId = (state as Pick<TicketData, 'id'> | null)?.id ?? null;
+  const addressId = new URLSearchParams(search).get('id');
+  const ticketId = addressId === null ? (state as Pick<TicketData, 'id'> | null)?.id ?? null : Number(addressId);
 
   useEffect(() => {
     let ignore = false;
@@ -24,11 +27,17 @@ const EditTicket = () => {
     };
   }, [ticketId]);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (ticket && ticket.id !== null){
-      updateTicket(ticket.id, ticket);
-      navigate('/');
+      try {
+        await updateTicket(ticket.id, ticket);
+        navigate('/');
+      } catch (err) {
+        console.error('Failed to save ticket:', err);
+        if (err instanceof TicketNotFoundError) setSaveError({ text: 'This ticket was deleted. Your text is still here.' });
+        else setSaveError({ text: err instanceof UnreadableTicketsError ? err.message : undefined });
+      }
     }
     else{
       console.error('Ticket data is undefined.');
@@ -77,6 +86,7 @@ const EditTicket = () => {
                 value={ticket.description || ''}
                 onChange={handleTextAreaChange}
               />
+              {saveError && <SaveError>{saveError.text}</SaveError>}
               <button type='submit'>Submit Form</button>
             </form>
           ) : (
