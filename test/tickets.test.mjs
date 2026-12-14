@@ -14,11 +14,13 @@ const asModule = (name, rewrite = (code) => code) => {
   return `data:text/javascript,${encodeURIComponent(rewrite(outputText))}`;
 };
 const users = asModule('userAPI');
-const { createTicket, deleteTicket, retrieveTicket, retrieveTickets, updateTicket } = await import(
+const { createTicket, deleteTicket, retrieveTicket, retrieveTickets, UnreadableTicketsError, updateTicket } = await import(
   asModule('ticketAPI', (code) => code.replace("'./userAPI'", JSON.stringify(users)))
 );
 
-test('an old edit form cannot overwrite a ticket made after its own was deleted', async () => {
+test('an old edit form cannot overwrite a ticket made after its own was deleted', async (t) => {
+  // Both happen in the same millisecond, or the computer's clock was set back.
+  t.mock.method(Date, 'now', () => 1765600000000);
   const saved = new Map();
   globalThis.window = { localStorage: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) } };
   const draft = { id: null, name: 'Second', description: 'Keep me', status: 'Todo', assignedUserId: 1, assignedUser: null };
@@ -30,7 +32,6 @@ test('an old edit form cannot overwrite a ticket made after its own was deleted'
     const newest = (await retrieveTickets()).at(-1);
     const form = await retrieveTicket(newest.id);
     await deleteTicket(newest.id);
-    await new Promise((resolve) => { setTimeout(resolve, 5); });
     const second = await createTicket(draft);
 
     await assert.rejects(updateTicket(form.id, { ...form, name: 'Old form' }), /Ticket not found/);
@@ -46,4 +47,33 @@ test('tickets made at the same moment get different numbers', async () => {
   for (let i = 0; i < 20; i += 1) await createTicket({ id: null, name: `${i}`, description: '', status: 'Todo', assignedUserId: 1, assignedUser: null });
   const ids = (await retrieveTickets()).map(({ id }) => id);
   assert.equal(new Set(ids).size, 25);
+});
+
+for (const [name, unreadable] of [
+  ['cut off', '[{"id":1,"name":"My real ticket"'],
+  ['not a list', '{"id":1,"name":"My real ticket"}'],
+  ['a list with something else in it', '[{"id":1,"name":"My real ticket"},null]'],
+  ['a list of plain text', '["My real ticket"]'],
+]) {
+  test(`saved tickets that cannot be read are never replaced: ${name}`, async () => {
+    let stored = unreadable;
+    globalThis.window = { localStorage: { getItem: () => stored, setItem: (_, value) => { stored = value; } } };
+    const ticket = { id: 1, name: 'New', description: '', status: 'Todo', assignedUserId: 1, assignedUser: null };
+
+    await assert.rejects(retrieveTickets(), UnreadableTicketsError);
+    await assert.rejects(createTicket(ticket), UnreadableTicketsError);
+    await assert.rejects(updateTicket(1, ticket), UnreadableTicketsError);
+    await assert.rejects(deleteTicket(1), UnreadableTicketsError);
+    assert.equal(stored, unreadable);
+  });
+}
+
+test('a browser that refuses to read its storage shows the samples and saves nothing', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const written = [];
+  globalThis.window = { localStorage: { getItem() { throw new Error('Storage is blocked'); }, setItem: (_, value) => written.push(value) } };
+  assert.equal((await retrieveTickets()).length, 5);
+  await assert.rejects(createTicket({ id: null, name: 'New', description: '', status: 'Todo', assignedUserId: 1, assignedUser: null }), /Storage is blocked/);
+  await assert.rejects(deleteTicket(1), /Storage is blocked/);
+  assert.deepEqual(written, []);
 });

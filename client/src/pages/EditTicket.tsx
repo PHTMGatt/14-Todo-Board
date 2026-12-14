@@ -1,13 +1,13 @@
 import { useState, useEffect, FormEvent, ChangeEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { retrieveTicket, TicketNotFoundError, updateTicket } from '../api/ticketAPI';
+import { retrieveTicket, TicketNotFoundError, UnreadableTicketsError, updateTicket } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
 import SaveError from '../components/SaveError';
 
 const EditTicket = () => {
   const [ticket, setTicket] = useState<TicketData | undefined>();
-  const [saveError, setSaveError] = useState<'deleted' | 'failed' | null>(null);
+  const [saveError, setSaveError] = useState<{ text?: string } | null>(null);
 
   const navigate = useNavigate();
   const { state, search } = useLocation();
@@ -35,7 +35,8 @@ const EditTicket = () => {
         navigate('/');
       } catch (err) {
         console.error('Failed to save ticket:', err);
-        setSaveError(err instanceof TicketNotFoundError ? 'deleted' : 'failed');
+        if (err instanceof TicketNotFoundError) setSaveError({ text: 'This ticket was deleted. Your text is still here.' });
+        else setSaveError({ text: err instanceof UnreadableTicketsError ? err.message : undefined });
       }
     }
     else{
@@ -85,9 +86,7 @@ const EditTicket = () => {
                 value={ticket.description || ''}
                 onChange={handleTextAreaChange}
               />
-              {saveError && (
-                <SaveError>{saveError === 'deleted' ? 'This ticket was deleted. Your text is still here.' : undefined}</SaveError>
-              )}
+              {saveError && <SaveError>{saveError.text}</SaveError>}
               <button type='submit'>Submit Form</button>
             </form>
           ) : (

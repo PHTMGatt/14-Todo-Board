@@ -32,7 +32,7 @@ Don't use `scripts/smoke.sh` for this. It fails on `bea4690` by design, because 
 
 Render [turns off automatic deploys](https://render.com/docs/rollbacks) after a rollback. Turn them on again once `main` is fixed.
 
-Tickets live in each visitor's browser in the same format in both versions, so there is no data to restore.
+Tickets live in each visitor's browser in the same format in both versions, so there is nothing to restore. But `bea4690` has an old fault this version fixes: if it can't read a visitor's saved tickets, their next change saves the sample tickets over them. A rollback brings that back and can't recover what it replaced.
 
 ## Known issue
 

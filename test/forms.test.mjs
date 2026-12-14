@@ -166,3 +166,25 @@ test('the Edit address opens the same ticket with or without navigation state', 
     assert.equal(name?.props.value, ticket.name, 'the edit form lost its ticket');
   }
 });
+
+test('saved tickets that cannot be read are explained on the board and both forms, and stay saved', async (t) => {
+  let stored;
+  t.mock.method(console, 'error', () => {});
+  t.after(() => { delete globalThis.window; });
+  globalThis.window = { localStorage: { getItem: () => stored, setItem: (_, value) => { stored = value; } } };
+  const settle = () => new Promise((resolve) => { setImmediate(resolve); });
+  const pages = ['Board', 'CreateTicket', 'EditTicket'].map((page) => view(`pages/${page}`, { location: { state: { id: 1 } } }));
+  const [board, ...forms] = pages;
+  forms.forEach((render) => render());
+  await settle();
+
+  stored = '[{"id":1,"name":"My real ticket"';
+  board();
+  await settle();
+  for (const render of forms) await render().find(({ type }) => type === 'form').props.onSubmit({ preventDefault() {} });
+  for (const render of pages) {
+    const alert = render().find(({ props }) => props.role === 'alert');
+    assert.match(JSON.stringify(alert.props.children), /saved tickets can’t be read/);
+  }
+  assert.equal(stored, '[{"id":1,"name":"My real ticket"');
+});

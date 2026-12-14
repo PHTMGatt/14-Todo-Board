@@ -1,6 +1,6 @@
 import { useState, useEffect, FormEvent, ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { createTicket } from '../api/ticketAPI';
+import { createTicket, UnreadableTicketsError } from '../api/ticketAPI';
 import { TicketData } from '../interfaces/TicketData';
 import { UserData } from '../interfaces/UserData';
 import { retrieveUsers } from '../api/userAPI';
@@ -18,7 +18,7 @@ const CreateTicket = () => {
     }
   );
 
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<{ text?: string } | null>(null);
 
   const navigate = useNavigate();
 
@@ -45,7 +45,7 @@ const CreateTicket = () => {
         navigate('/');
       } catch (err) {
         console.error('Failed to save ticket:', err);
-        setSaveFailed(true);
+        setSaveError({ text: err instanceof UnreadableTicketsError ? err.message : undefined });
       }
     }
   }
@@ -118,7 +118,7 @@ const CreateTicket = () => {
             )
           }
           </select>
-          {saveFailed && <SaveError />}
+          {saveError && <SaveError>{saveError.text}</SaveError>}
           <button type='submit' onSubmit={handleSubmit}>Submit Form</button>
         </form>
       </div>

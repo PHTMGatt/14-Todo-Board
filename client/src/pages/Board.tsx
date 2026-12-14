@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { retrieveTickets, deleteTicket } from '../api/ticketAPI';
+import { retrieveTickets, deleteTicket, UnreadableTicketsError } from '../api/ticketAPI';
 import Swimlane from '../components/Swimlane';
 import { TicketData } from '../interfaces/TicketData';
 import { ApiMessage } from '../interfaces/ApiMessage';
 
 const boardStates = ['Todo', 'In Progress', 'Done'];
+
+const loadError = (err: unknown) =>
+  err instanceof UnreadableTicketsError ? err.message : 'The board could not load its tickets. Please refresh and try again.';
 
 const Board = () => {
   const [tickets, setTickets] = useState<TicketData[]>([]);
@@ -20,7 +23,7 @@ const Board = () => {
       setTickets(data);
     } catch (err) {
       console.error('Failed to retrieve tickets:', err);
-      setError('The board could not load its tickets. Please refresh and try again.');
+      setError(loadError(err));
     } finally {
       setLoading(false);
     }
@@ -44,7 +47,7 @@ const Board = () => {
       })
       .catch((err) => {
         console.error('Failed to retrieve tickets:', err);
-        if (!ignore) setError('The board could not load its tickets. Please refresh and try again.');
+        if (!ignore) setError(loadError(err));
       })
       .finally(() => {
         if (!ignore) setLoading(false);

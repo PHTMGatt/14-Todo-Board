@@ -64,27 +64,53 @@ const hydrateTicket = (ticket: TicketData): TicketData => {
   };
 };
 
+// Something is saved in this browser, but it isn't a list of tickets. It stays as it is, so it can still be rescued.
+export class UnreadableTicketsError extends Error {
+  constructor(cause: unknown) {
+    super('Your saved tickets can’t be read. They are still in this browser and nothing was changed. To start over with the sample tickets, clear this site’s data in your browser settings.');
+    this.cause = cause;
+  }
+
+  cause: unknown;
+}
+
+const parseTickets = (stored: string): TicketData[] => {
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    if (!Array.isArray(parsed) || parsed.some((ticket) => ticket === null || typeof ticket !== 'object')) {
+      throw new Error('Invalid ticket data');
+    }
+    return parsed.map((ticket) => hydrateTicket(ticket as TicketData));
+  } catch (error) {
+    throw new UnreadableTicketsError(error);
+  }
+};
+
+// Throws when the saved tickets can't be read. Every change starts here, so it can't save samples over them.
 const readTickets = (): TicketData[] => {
   if (typeof window === 'undefined') {
     return cloneTickets(defaultTickets);
   }
 
+  const stored = window.localStorage.getItem(STORAGE_KEY);
+  if (stored) return parseTickets(stored);
+
+  const seeded = cloneTickets(defaultTickets);
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (!stored) {
-      const seeded = cloneTickets(defaultTickets);
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
-
-    const parsed = JSON.parse(stored);
-    if (!Array.isArray(parsed)) {
-      throw new Error('Invalid ticket data');
-    }
-
-    return parsed.map((ticket) => hydrateTicket(ticket as TicketData));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
   } catch (error) {
-    console.warn('Using default Kanban tickets because local storage could not be read.', error);
+    console.warn('The sample tickets could not be saved in this browser.', error);
+  }
+  return seeded;
+};
+
+// For looking only: a browser that blocks storage still shows the sample board.
+const viewTickets = (): TicketData[] => {
+  try {
+    return readTickets();
+  } catch (error) {
+    if (error instanceof UnreadableTicketsError) throw error;
+    console.warn('Showing the sample tickets because this browser blocks storage.', error);
     return cloneTickets(defaultTickets);
   }
 };
@@ -97,22 +123,27 @@ const writeTickets = (tickets: TicketData[]) => {
 };
 
 const retrieveTickets = async (): Promise<TicketData[]> => {
-  return readTickets();
+  return viewTickets();
 };
 
 const retrieveTicket = async (id: number | null): Promise<TicketData> => {
-  const ticket = readTickets().find((item) => item.id === id);
+  const ticket = viewTickets().find((item) => item.id === id);
   if (!ticket) {
     throw new Error('Ticket not found');
   }
   return ticket;
 };
 
+// Never a deleted ticket's number again: an edit form still open on that one would overwrite the new ticket.
+// Random, so it doesn't depend on the clock, and 2^52 or more, so it can't match a sample ticket or an older, clock-based number.
+const newTicketId = (): number => {
+  const [high, low] = crypto.getRandomValues(new Uint32Array(2));
+  return 2 ** 52 + (high % 2 ** 20) * 2 ** 32 + low;
+};
+
 const createTicket = async (body: TicketData): Promise<TicketData> => {
   const tickets = readTickets();
-  // Never a deleted ticket's number again: an edit form still open on that one would overwrite this ticket.
-  const nextId = tickets.reduce((maxId, ticket) => Math.max(maxId, ticket.id || 0), Date.now()) + 1;
-  const ticket = hydrateTicket({ ...body, id: nextId });
+  const ticket = hydrateTicket({ ...body, id: newTicketId() });
 
   writeTickets([...tickets, ticket]);
   return ticket;
